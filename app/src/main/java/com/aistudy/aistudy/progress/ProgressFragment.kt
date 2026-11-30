@@ -152,6 +152,13 @@ class ProgressFragment : Fragment() {
         badgeScholar = view.findViewById(R.id.badge_scholar)
 
         btnLogout.setOnClickListener { logout() }
+        // TC-05: level, subjects and answer style can be changed after onboarding.
+        view.findViewById<View>(R.id.btn_edit_preferences).setOnClickListener {
+            startActivity(
+                android.content.Intent(requireContext(), com.aistudy.aistudy.onboarding.OnboardingActivity::class.java)
+                    .putExtra(com.aistudy.aistudy.onboarding.OnboardingActivity.EXTRA_EDIT, true)
+            )
+        }
         view.findViewById<View>(R.id.tv_progress_title).setOnLongClickListener {
             NotificationScheduler.enqueueNow(requireContext())
             Toast.makeText(requireContext(), R.string.progress_force_notify, Toast.LENGTH_SHORT).show()

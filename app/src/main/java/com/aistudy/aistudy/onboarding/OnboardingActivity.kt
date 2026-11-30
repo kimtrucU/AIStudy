@@ -23,6 +23,8 @@ import com.google.android.material.button.MaterialButton
 class OnboardingActivity : AppCompatActivity() {
 
     companion object {
+        /** Opens the same three steps to edit preferences after onboarding (TC-05). */
+        const val EXTRA_EDIT = "extra_edit_preferences"
         private const val STEP_LEVEL = 0
         private const val STEP_SUBJECTS = 1
         private const val STEP_STYLE = 2
@@ -36,6 +38,7 @@ class OnboardingActivity : AppCompatActivity() {
     private var userId: Long = 0
     private lateinit var profile: Profile
     private var currentStep = STEP_LEVEL
+    private var editMode = false
 
     private var selectedLevel: String? = ProfileDefaults.LEVEL_HIGH
     private var selectedStyle: String? = ProfileDefaults.STYLE_STEPWISE
@@ -92,7 +95,8 @@ class OnboardingActivity : AppCompatActivity() {
         ProfileDefaults.ensureExists(profileDao, userId)
         profile = profileDao.getByUserId(userId)!!
 
-        if (profile.onboarded) {
+        editMode = intent.getBooleanExtra(EXTRA_EDIT, false)
+        if (profile.onboarded && !editMode) {
             goToMain()
             return
         }
@@ -257,7 +261,7 @@ class OnboardingActivity : AppCompatActivity() {
             else -> {
                 tvStepTitle.setText(R.string.onboarding_step_style_title)
                 tvStepSubtitle.setText(R.string.onboarding_step_style_subtitle)
-                btnNext.setText(R.string.onboarding_finish)
+                btnNext.setText(if (editMode) R.string.onboarding_save else R.string.onboarding_finish)
             }
         }
     }
@@ -279,6 +283,11 @@ class OnboardingActivity : AppCompatActivity() {
         profile.onboarded = true
         profileDao.update(profile)
 
+        if (editMode) {
+            Toast.makeText(this, R.string.onboarding_saved, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         goToMain()
     }
 
