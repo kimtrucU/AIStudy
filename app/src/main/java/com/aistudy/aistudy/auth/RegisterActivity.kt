@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.util.Patterns
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -25,6 +26,10 @@ class RegisterActivity : AppCompatActivity() {
     private lateinit var editEmail: EditText
     private lateinit var editPassword: EditText
     private lateinit var btnSubmit: Button
+    private lateinit var editBirthYear: EditText
+    private lateinit var groupGuardian: View
+    private lateinit var editGuardianEmail: EditText
+    private lateinit var checkGuardianConsent: CheckBox
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +50,21 @@ class RegisterActivity : AppCompatActivity() {
         editEmail = findViewById(R.id.edit_email)
         editPassword = findViewById(R.id.edit_password)
         btnSubmit = findViewById(R.id.btn_submit)
+        editBirthYear = findViewById(R.id.edit_birth_year)
+        groupGuardian = findViewById(R.id.group_guardian)
+        editGuardianEmail = findViewById(R.id.edit_guardian_email)
+        checkGuardianConsent = findViewById(R.id.check_guardian_consent)
+
+        // Show the guardian step as soon as the birth year says the student is under 16.
+        editBirthYear.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val age = GuardianConsent.ageFor(s?.toString()?.toIntOrNull())
+                groupGuardian.visibility =
+                    if (age != null && GuardianConsent.needsConsent(age)) View.VISIBLE else View.GONE
+            }
+        })
 
         findViewById<View>(R.id.btn_toggle_mode).setOnClickListener { finish() }
 
@@ -73,6 +93,25 @@ class RegisterActivity : AppCompatActivity() {
             return
         }
 
+        val birthYear = editBirthYear.text.toString().trim().toIntOrNull()
+        val age = GuardianConsent.ageFor(birthYear)
+        if (birthYear == null || age == null) {
+            Toast.makeText(this, R.string.auth_error_birth_year, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val needsConsent = GuardianConsent.needsConsent(age)
+        val guardianEmail = editGuardianEmail.text.toString().trim().lowercase()
+        if (needsConsent) {
+            if (!Patterns.EMAIL_ADDRESS.matcher(guardianEmail).matches() || guardianEmail == email) {
+                Toast.makeText(this, R.string.auth_error_guardian_email, Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (!checkGuardianConsent.isChecked) {
+                Toast.makeText(this, R.string.auth_error_guardian_consent, Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+
         val userDao = AppDatabase.getInstance(this).userDao()
         if (userDao.findByEmail(email) != null) {
             Toast.makeText(this, R.string.auth_error_email_taken, Toast.LENGTH_SHORT).show()
@@ -93,8 +132,14 @@ class RegisterActivity : AppCompatActivity() {
                 .apply()
 
             ProfileDefaults.ensureExists(AppDatabase.getInstance(this).profileDao(), userId)
-
-
+            GuardianConsent.save(
+                this,
+                userId,
+                birthYear,
+                if (needsConsent) GuardianConsent.Status.GRANTED_BY_DECLARATION
+                else GuardianConsent.Status.NOT_REQUIRED,
+                if (needsConsent) guardianEmail else null
+            )
 
             Toast.makeText(this, R.string.auth_success_register, Toast.LENGTH_SHORT).show()
             val intent = Intent(this, MainActivity::class.java).apply {
