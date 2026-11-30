@@ -48,13 +48,8 @@ class AskFragment : Fragment() {
     companion object {
         private const val TAG = "AskFragment"
         const val XP_PER_QUESTION = 50
+        const val MAX_QUESTION_CHARS = 2000
         private val VALID_SUBJECTS = setOf("math", "science", "code", "history", "language", "other")
-
-        private fun maskKey(key: String?): String {
-            if (key.isNullOrEmpty()) return "null"
-            if (key.length <= 8) return "***"
-            return key.substring(0, 4) + "..." + key.substring(key.length - 4)
-        }
 
         private fun encodeFileBase64(file: File, fallbackMime: String?): Pair<String, String> {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -106,6 +101,16 @@ class AskFragment : Fragment() {
     private lateinit var scrollAsk: View
     private lateinit var rvChat: RecyclerView
     private lateinit var btnNewChat: View
+
+    /** Everything needed to send (or re-send) one question. */
+    private data class PendingAsk(
+        val userId: Long,
+        val question: String,
+        val prompt: String,
+        val imagePath: String?,
+        val mimeType: String?
+    )
+    private val pendingAsks = mutableMapOf<Long, PendingAsk>()
 
     private val chatMessages = mutableListOf<ChatMessage>()
     private lateinit var chatAdapter: AskChatAdapter
@@ -212,7 +217,8 @@ class AskFragment : Fragment() {
                 intent.putExtra(AnswerActivity.EXTRA_QA_ID, qaId)
                 act.startActivity(intent)
             },
-            subjectLabelProvider = ::subjectLabel
+            subjectLabelProvider = ::subjectLabel,
+            onRetry = { aiMsgId -> retryAsk(aiMsgId) }
         )
         rvChat.layoutManager = LinearLayoutManager(requireContext()).apply {
             stackFromEnd = false
@@ -375,6 +381,16 @@ class AskFragment : Fragment() {
             Toast.makeText(requireContext(), R.string.ask_empty_both, Toast.LENGTH_SHORT).show()
             return
         }
+        // FR-03: text questions are limited to 2,000 characters (TC-07)
+        if (questionInput.length > MAX_QUESTION_CHARS) {
+            editQuestion.error = getString(R.string.ask_too_long, questionInput.length, MAX_QUESTION_CHARS)
+            Toast.makeText(
+                requireContext(),
+                getString(R.string.ask_too_long, questionInput.length, MAX_QUESTION_CHARS),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
 
         val questionFinal = if (questionInput.isEmpty()) {
             getString(R.string.ask_image_default_question)
@@ -383,7 +399,6 @@ class AskFragment : Fragment() {
         }
 
         val apiKey = BuildConfig.GEMINI_API_KEY
-        Log.d(TAG, "apiKey=${maskKey(apiKey)}")
         if (apiKey.isEmpty() || apiKey == "YOUR_REAL_GEMINI_API_KEY" || apiKey == "YOUR_KEY_HERE") {
             Toast.makeText(requireContext(), R.string.ask_no_api_key, Toast.LENGTH_LONG).show()
             return
@@ -393,18 +408,22 @@ class AskFragment : Fragment() {
         val userId = prefs.getLong(LoginActivity.KEY_USER_ID, -1L)
         if (userId == -1L) return
 
-        val db = AppDatabase.getInstance(requireContext())
-        val profileDao = db.profileDao()
-        val qaDao = db.questionAnswerDao()
+        // FR-09 / NFR-08: daily request limit per student (TC-15)
+        if (!AskQuota.canAsk(requireContext(), userId)) {
+            Toast.makeText(
+                requireContext(),
+                getString(R.string.ask_quota_reached, AskQuota.DAILY_LIMIT),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
 
-        val profile = profileDao.getByUserId(userId)
+        val profile = AppDatabase.getInstance(requireContext()).profileDao().getByUserId(userId)
         val level = profile?.level ?: ProfileDefaults.LEVEL_HIGH
         val style = profile?.style ?: ProfileDefaults.STYLE_STEPWISE
 
         val historyContext = buildConversationContext()
         val prompt = buildPrompt(level, style, questionFinal, historyContext)
-
-        val fallbackMime = selectedMimeType
         val imagePath = file?.absolutePath
 
         val userMsg = ChatMessage(
@@ -414,14 +433,10 @@ class AskFragment : Fragment() {
             imagePath = imagePath
         )
         val aiMsgId = nextMessageId++
-        val aiLoadingMsg = ChatMessage(
-            id = aiMsgId,
-            isUser = false,
-            isLoading = true
-        )
+        pendingAsks[aiMsgId] = PendingAsk(userId, questionFinal, prompt, imagePath, selectedMimeType)
 
         chatMessages.add(userMsg)
-        chatMessages.add(aiLoadingMsg)
+        chatMessages.add(ChatMessage(id = aiMsgId, isUser = false, isLoading = true))
         val aiPosition = chatMessages.size - 1
         chatAdapter.notifyItemRangeInserted(aiPosition - 1, 2)
         updateChatModeUi()
@@ -429,51 +444,70 @@ class AskFragment : Fragment() {
 
         clearSelectedImage()
         editQuestion.setText("")
+        runAsk(aiMsgId)
+    }
+
+    /** Re-sends a question whose AI request failed (Retry button). */
+    private fun retryAsk(aiMsgId: Long) {
+        val pending = pendingAsks[aiMsgId] ?: return
+        if (!AskQuota.canAsk(requireContext(), pending.userId)) {
+            Toast.makeText(
+                requireContext(),
+                getString(R.string.ask_quota_reached, AskQuota.DAILY_LIMIT),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        replaceAiMessage(ChatMessage(id = aiMsgId, isUser = false, isLoading = true))
+        runAsk(aiMsgId)
+    }
+
+    private fun runAsk(aiMsgId: Long) {
+        val pending = pendingAsks[aiMsgId] ?: return
+        val ctx = requireContext().applicationContext
+        val apiKey = BuildConfig.GEMINI_API_KEY
+        val db = AppDatabase.getInstance(ctx)
+        val profileDao = db.profileDao()
+        val qaDao = db.questionAnswerDao()
         setLoading(true)
 
         executor?.execute {
             try {
+                val file = pending.imagePath?.let { File(it) }
                 val encodedImage = if (file != null && file.exists()) {
-                    encodeFileBase64(file, fallbackMime)
+                    encodeFileBase64(file, pending.mimeType)
                 } else {
                     null
                 }
+                AskQuota.recordRequest(ctx, pending.userId)
                 val rawResponse = GeminiClient.ask(
                     apiKey = apiKey,
-                    prompt = prompt,
+                    prompt = pending.prompt,
                     imageBase64 = encodedImage?.first,
                     mimeType = encodedImage?.second,
                 )
-                Log.d(TAG, "rawResponse length=${rawResponse.length}")
+                Log.d(TAG, "live AI response length=${rawResponse.length}")
 
-                val jsonText = extractJson(rawResponse)
-                Log.d(TAG, "extracted json text length=${jsonText.length}")
-                val json = JSONObject(jsonText)
-
+                val json = try {
+                    JSONObject(extractJson(rawResponse))
+                } catch (e: Exception) {
+                    throw IllegalStateException("unreadable AI reply", e)
+                }
                 var subject = json.optString("subject", "other").lowercase()
-                if (!isValidSubject(subject)) {
-                    Log.w(TAG, "invalid subject from AI: $subject, fallback to other")
-                    subject = "other"
-                }
-
+                if (!isValidSubject(subject)) subject = "other"
                 var difficulty = json.optString("difficulty", "medium")
-                if (!isValidDifficulty(difficulty)) {
-                    difficulty = "medium"
-                }
-
+                if (!isValidDifficulty(difficulty)) difficulty = "medium"
                 val stepsArray = json.getJSONArray("steps")
                 val finalAnswer = json.getString("finalAnswer")
+                if (stepsArray.length() == 0 || finalAnswer.isBlank()) {
+                    throw IllegalStateException("incomplete AI reply")
+                }
 
-                Log.d(
-                    TAG, "parsed subject=$subject difficulty=$difficulty" +
-                        " steps=${stepsArray.length()}" +
-                        " finalAnswerLength=${finalAnswer.length}",
-                )
-
+                // Only a complete live answer is saved and rewarded (FR-04, TC-13)
                 val qa = QuestionAnswer()
-                qa.userId = userId
+                qa.userId = pending.userId
                 qa.subject = subject
-                qa.question = questionFinal
+                qa.question = pending.question
                 qa.steps = stepsArray.toString()
                 qa.finalAnswer = finalAnswer
                 qa.starred = false
@@ -482,24 +516,20 @@ class AskFragment : Fragment() {
                 qa.extrasJson = null
                 qa.reviewedAt = 0
                 qa.reviewedSeconds = 0
-                qa.imagePath = imagePath
-
+                qa.imagePath = pending.imagePath
                 val qaId = qaDao.insert(qa)
-                Log.d(TAG, "saved qaId=$qaId imagePath=$imagePath")
+                Log.d(TAG, "saved live answer qaId=$qaId")
 
-                val freshProfile = profileDao.getByUserId(userId)
+                val freshProfile = profileDao.getByUserId(pending.userId)
                 if (freshProfile != null) {
                     XpRules.recordDailyActivity(freshProfile, profileDao)
                     XpRules.addXp(freshProfile, profileDao, XpRules.ASK)
                 }
+                pendingAsks.remove(aiMsgId)
 
-                val act = activity ?: return@execute
-                act.runOnUiThread {
-                    if (!isAdded) return@runOnUiThread
-                    setLoading(false)
-                    val idx = chatMessages.indexOfFirst { it.id == aiMsgId }
-                    if (idx >= 0) {
-                        chatMessages[idx] = ChatMessage(
+                postToUi {
+                    replaceAiMessage(
+                        ChatMessage(
                             id = aiMsgId,
                             isUser = false,
                             isLoading = false,
@@ -509,29 +539,58 @@ class AskFragment : Fragment() {
                             stepsJson = stepsArray.toString(),
                             finalAnswer = finalAnswer
                         )
-                        chatAdapter.notifyItemChanged(idx)
-                        rvChat.smoothScrollToPosition(idx)
-                    }
+                    )
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "ask failed", e)
-                val act = activity ?: return@execute
-                act.runOnUiThread {
-                    if (!isAdded) return@runOnUiThread
-                    setLoading(false)
-                    val idx = chatMessages.indexOfFirst { it.id == aiMsgId }
-                    if (idx >= 0) {
-                        chatMessages[idx] = ChatMessage(
+                // Nothing is saved and no XP is given; the learner sees why and can retry.
+                Log.w(TAG, "ask failed: ${e.message}; nothing saved")
+                val message = errorMessageFor(e)
+                postToUi {
+                    replaceAiMessage(
+                        ChatMessage(
                             id = aiMsgId,
                             isUser = false,
                             isLoading = false,
-                            errorText = "Error: ${e.message}"
+                            errorText = message,
+                            retryable = true
                         )
-                        chatAdapter.notifyItemChanged(idx)
-                        rvChat.smoothScrollToPosition(idx)
-                    }
+                    )
                 }
             }
+        }
+    }
+
+    private fun errorMessageFor(e: Exception): String = when {
+        e is AiUnavailableException && e.kind == AiUnavailableException.Kind.QUOTA ->
+            getStringSafe(R.string.ask_error_quota, e.httpCode ?: 0)
+        e is AiUnavailableException && e.kind == AiUnavailableException.Kind.KEY ->
+            getStringSafe(R.string.ask_error_key, e.httpCode ?: 0)
+        e is AiUnavailableException && e.kind == AiUnavailableException.Kind.NETWORK ->
+            getStringSafe(R.string.ask_error_network)
+        e is AiUnavailableException -> getStringSafe(R.string.ask_error_service)
+        else -> getStringSafe(R.string.ask_error_format)
+    }
+
+    private fun getStringSafe(resId: Int, vararg args: Any): String {
+        val ctx = context ?: return ""
+        return if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
+    }
+
+    private fun postToUi(block: () -> Unit) {
+        val act = activity ?: return
+        act.runOnUiThread {
+            if (!isAdded) return@runOnUiThread
+            setLoading(false)
+            block()
+        }
+    }
+
+    private fun replaceAiMessage(msg: ChatMessage) {
+        val idx = chatMessages.indexOfFirst { it.id == msg.id }
+        if (idx >= 0) {
+            chatMessages[idx] = msg
+            chatAdapter.notifyItemChanged(idx)
+            rvChat.smoothScrollToPosition(idx)
         }
     }
 

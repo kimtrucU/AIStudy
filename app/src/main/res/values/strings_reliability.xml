@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ask: validation, quota and AI errors (assessor feedback P5/P6, FB-01) -->
+    <string name="ask_too_long">Your question is %1$d characters. The limit is %2$d characters – please shorten it.</string>
+    <string name="ask_quota_reached">You have used all %1$d AI questions for today. You can review History and practise; new questions reopen tomorrow.</string>
+    <string name="ask_quota_left">%1$d AI questions left today</string>
+    <string name="ask_error_quota">AI service unavailable: the AI quota or credit has run out (HTTP %1$d). Your question was not saved and no XP was given.</string>
+    <string name="ask_error_key">AI service unavailable: the AI key was rejected (HTTP %1$d). Your question was not saved and no XP was given.</string>
+    <string name="ask_error_network">No internet connection. Your question was not sent or saved – connect and tap Retry.</string>
+    <string name="ask_error_service">The AI service did not return an answer. Your question was not saved and no XP was given.</string>
+    <string name="ask_error_format">The AI reply could not be read. Your question was not saved and no XP was given.</string>
+    <string name="ask_retry">↻ Retry</string>
+    <!-- Sign-in throttling (TC-04) -->
+    <string name="auth_attempts_left">%1$d attempts left before a short lock.</string>
+    <string name="auth_error_locked">Too many failed sign-ins. Please try again in %1$d minute(s).</string>
+    <!-- Sign-up age and guardian consent (TC-03, NFR-04) -->
+    <string name="auth_label_birth_year">Birth year (e.g. 2010)</string>
+    <string name="auth_label_guardian_email">Parent or guardian email</string>
+    <string name="auth_guardian_note">Students under 16 need a parent or guardian to agree before the account is created.</string>
+    <string name="auth_guardian_consent">My parent or guardian has read how AI Study uses my questions and agrees that I can use it.</string>
+    <string name="auth_error_birth_year">Please enter a valid birth year.</string>
+    <string name="auth_error_guardian_email">Please enter a valid parent or guardian email.</string>
+    <string name="auth_error_guardian_consent">A parent or guardian must agree before an under-16 account can be created.</string>
+    <!-- Edit learning preferences after onboarding (TC-05) -->
+    <string name="progress_edit_preferences">Settings</string>
+    <string name="onboarding_save">Save changes</string>
+    <string name="onboarding_saved">Learning preferences saved. New answers will use them.</string>
+</resources>

@@ -24,24 +24,35 @@ object GeminiClient {
         return ask(apiKey, prompt, null, null)
     }
 
+    /**
+     * Calls Gemini and returns the model text.
+     * Throws [AiUnavailableException] when no live answer can be obtained. The caller must show
+     * the error and offer a retry; built-in example content must never be presented or saved as
+     * an AI answer (assessor feedback P5/P6, FB-01).
+     */
     fun ask(apiKey: String, prompt: String, imageBase64: String?, mimeType: String?): String {
         val modelsToTry = listOf(MODEL) + FALLBACK_MODELS
-        var lastException: Exception? = null
+        var lastError: AiUnavailableException? = null
         for (modelName in modelsToTry) {
             try {
                 return requestModel(modelName, apiKey, prompt, imageBase64, mimeType)
+            } catch (e: AiUnavailableException) {
+                lastError = e
+                Log.w(TAG, "Model $modelName failed: kind=${e.kind} httpCode=${e.httpCode}")
+                // Quota, key and network problems affect every model: stop instead of retrying.
+                if (e.kind != AiUnavailableException.Kind.SERVICE) break
             } catch (e: Exception) {
-                lastException = e
-                val msg = e.message ?: ""
-                Log.w(TAG, "Model $modelName failed: ${truncate(msg, 120)}, trying fallback...")
+                lastError = AiUnavailableException(AiUnavailableException.Kind.SERVICE, null, e.message)
+                Log.w(TAG, "Model $modelName failed: ${truncate(e.message, 120)}")
             }
         }
-        Log.w(
-            TAG,
-            "All live Gemini models failed (${lastException?.message}); using built-in study tutor fallback"
-        )
-        return buildLocalFallbackResponse(prompt)
+        val error = lastError ?: AiUnavailableException(AiUnavailableException.Kind.SERVICE, null, null)
+        Log.w(TAG, "AI unavailable: kind=${error.kind} httpCode=${error.httpCode}; no answer saved")
+        throw error
     }
+
+    /** Built-in example content. Only for clearly labelled offline examples, never as an AI answer. */
+    fun exampleContent(prompt: String): String = buildLocalFallbackResponse(prompt)
 
     private fun requestModel(
         modelName: String,
@@ -52,11 +63,13 @@ object GeminiClient {
     ): String {
         val hasImage = !imageBase64.isNullOrEmpty()
         Log.d(TAG, "request start model=$modelName promptLength=${prompt.length} hasImage=$hasImage")
-        val urlString = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
+        val urlString = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent"
         val url = URL(urlString)
         val conn = url.openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "application/json")
+        // Key goes in a header, not the URL, so it never appears in URLs, proxies or error logs (M5).
+        conn.setRequestProperty("x-goog-api-key", apiKey)
         conn.doOutput = true
         conn.connectTimeout = 30000
         conn.readTimeout = 90000
@@ -86,11 +99,19 @@ object GeminiClient {
         try {
             val bytes = body.toString().toByteArray(StandardCharsets.UTF_8)
             Log.d(TAG, "request body bytes=${bytes.size}")
-            conn.outputStream.use { os ->
-                os.write(bytes)
+            try {
+                conn.outputStream.use { os ->
+                    os.write(bytes)
+                }
+            } catch (e: java.io.IOException) {
+                throw AiUnavailableException(AiUnavailableException.Kind.NETWORK, null, e.message)
             }
 
-            val code = conn.responseCode
+            val code = try {
+                conn.responseCode
+            } catch (e: java.io.IOException) {
+                throw AiUnavailableException(AiUnavailableException.Kind.NETWORK, null, e.message)
+            }
             Log.d(TAG, "response httpCode=$code")
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val responseBody = if (stream != null) {
@@ -101,7 +122,7 @@ object GeminiClient {
 
             if (code < 200 || code >= 300) {
                 Log.e(TAG, "request failed httpCode=$code body=${truncate(responseBody, 500)}")
-                throw Exception("HTTP $code: $responseBody")
+                throw AiUnavailableException(AiUnavailableException.kindForHttp(code), code, truncate(responseBody, 300))
             }
 
             Log.d(TAG, "response body length=${responseBody.length}")
@@ -407,5 +428,23 @@ object GeminiClient {
         if (s == null) return "null"
         if (s.length <= max) return s
         return s.substring(0, max) + "..."
+    }
+}
+
+/** Raised when Gemini cannot return a live answer. */
+class AiUnavailableException(
+    val kind: Kind,
+    val httpCode: Int?,
+    detail: String?
+) : Exception("AI unavailable ($kind${if (httpCode != null) ", HTTP $httpCode" else ""})" + (if (detail.isNullOrBlank()) "" else ": $detail")) {
+
+    enum class Kind { QUOTA, KEY, NETWORK, SERVICE }
+
+    companion object {
+        fun kindForHttp(code: Int): Kind = when (code) {
+            402, 429 -> Kind.QUOTA
+            400, 401, 403 -> Kind.KEY
+            else -> Kind.SERVICE
+        }
     }
 }

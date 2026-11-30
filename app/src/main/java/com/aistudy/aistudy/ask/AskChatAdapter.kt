@@ -27,6 +27,7 @@ data class ChatMessage(
     val imagePath: String? = null,
     val isLoading: Boolean = false,
     val errorText: String? = null,
+    val retryable: Boolean = false,
     val qaId: Long = -1L,
     val subject: String = "other",
     val difficulty: String = "medium",
@@ -37,7 +38,8 @@ data class ChatMessage(
 class AskChatAdapter(
     private val items: MutableList<ChatMessage>,
     private val onOpenDetails: (Long) -> Unit,
-    private val subjectLabelProvider: (String) -> String
+    private val subjectLabelProvider: (String) -> String,
+    private val onRetry: (Long) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     companion object {
@@ -95,6 +97,7 @@ class AskChatAdapter(
         private val tvMeta: TextView = itemView.findViewById(R.id.tv_chat_meta)
         private val layoutThinking: View = itemView.findViewById(R.id.layout_chat_thinking)
         private val tvError: TextView = itemView.findViewById(R.id.tv_chat_error)
+        private val btnRetry: TextView = itemView.findViewById(R.id.btn_chat_retry)
         private val layoutContent: View = itemView.findViewById(R.id.layout_chat_content)
         private val layoutSteps: LinearLayout = itemView.findViewById(R.id.layout_chat_steps)
         private val tvFinalAnswer: TextView = itemView.findViewById(R.id.tv_chat_final_answer)
@@ -106,6 +109,7 @@ class AskChatAdapter(
                 tvMeta.visibility = View.GONE
                 layoutThinking.visibility = View.VISIBLE
                 tvError.visibility = View.GONE
+                btnRetry.visibility = View.GONE
                 layoutContent.visibility = View.GONE
                 return
             }
@@ -115,12 +119,15 @@ class AskChatAdapter(
                 layoutThinking.visibility = View.GONE
                 tvError.visibility = View.VISIBLE
                 tvError.text = msg.errorText
+                btnRetry.visibility = if (msg.retryable) View.VISIBLE else View.GONE
+                btnRetry.setOnClickListener { onRetry(msg.id) }
                 layoutContent.visibility = View.GONE
                 return
             }
 
             layoutThinking.visibility = View.GONE
             tvError.visibility = View.GONE
+            btnRetry.visibility = View.GONE
             layoutContent.visibility = View.VISIBLE
 
             val subjLabel = subjectLabelProvider(msg.subject)

@@ -91,6 +91,23 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
+        <!-- Retry after an AI error -->
+        <TextView
+            android:id="@+id/btn_chat_retry"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_history_chip"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp"
+            android:text="@string/ask_retry"
+            android:textColor="#E86B84"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <!-- Answer Content -->
         <LinearLayout
             android:id="@+id/layout_chat_content"
