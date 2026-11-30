@@ -112,23 +112,27 @@ For assessment, use a demo account created on the test device, or register a new
 ```bash
 ./gradlew test
 ```
-or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password hashing (`PasswordHasher`), XP rules (`XpRules`) and unlock rules (`UnlockCatalog`).
+or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password hashing (`PasswordHasher`), XP rules (`XpRules`), unlock rules (`UnlockCatalog`), AI error classification (`AiUnavailableException`) and the under-16 age rule (`GuardianConsent`) – 13 tests.
 
 **Manual test checklist** (record date, device, actual result and Pass/Fail):
 1. Register, sign out and sign in again; wrong password is rejected.
 2. Ask a typed question → structured answer appears and is saved in History.
 3. Ask with a photo (Camera/Gallery) → answer refers to the exercise.
-4. Logcat, tag `GeminiClient` → `response httpCode=200`, no "built-in study tutor fallback".
+4. Logcat, tag `GeminiClient` → `response httpCode=200`. On failure the log shows `AI unavailable: kind=… httpCode=…; no answer saved` (the key never appears in the log).
 5. Close and reopen the app → History still lists the questions.
 6. Ask two questions in one subject → Quiz becomes available; finish it → Progress shows quiz accuracy.
-7. Airplane mode → History opens; sending a question should show an error (current version: shows a built-in example answer instead).
+7. Airplane mode → History opens; sending a question shows "No internet connection" with a Retry button and nothing is saved.
+8. Send a question over 2,000 characters → refused before sending.
+9. Five wrong passwords → sign-in locked for five minutes.
+10. Register with a birth year under 16 → guardian e-mail and consent are required.
 
 ## 9. Known limitations
 
 - Data is stored only on the device (no sync or restore on another phone).
-- No guardian-consent step for learners under 16.
-- No daily request limit or usage logging for the AI service.
+- Guardian consent for learners under 16 is a declaration; the guardian is not asked to confirm by e-mail.
+- The daily limit (20 AI requests per user), the 2,000-character limit and the sign-in lock-out are enforced on the device only and reset if app data is cleared; there is no usage logging.
+- The API key is compiled into the APK (sent in the `x-goog-api-key` header); a server proxy is needed to keep it off the device.
 - Leaderboard friends are demonstration data.
-- If every Gemini request fails (for example HTTP 402 when the key has no credit, or no network), built-in example answers are shown and saved without a warning.
-- Home shows placeholder figures (85 % daily goal, study plan bars) and can stay blank right after sign-in until another tab is opened.
+- If a Gemini request fails (no network, key refused, credit or rate limit reached), the app shows the cause with a Retry button; nothing is saved and no XP is given.
+- Home shows placeholder figures (85 % daily goal, study plan bars).
 - Requires Android 13 or later.
