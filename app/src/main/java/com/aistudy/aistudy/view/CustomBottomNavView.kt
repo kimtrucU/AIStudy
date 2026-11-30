@@ -80,6 +80,15 @@ class CustomBottomNavView @JvmOverloads constructor(
         this.onItemSelectedListener = listener
     }
 
+    /**
+     * Selects a tab and notifies the listener so its screen is actually shown.
+     * Setting [selectedItemId] alone only repaints the bar; it was used at start-up,
+     * which left Home empty until another tab was tapped (defect D-01, TC-01).
+     */
+    fun navigateTo(itemId: Int) {
+        handleTabClick(itemId)
+    }
+
     private fun handleTabClick(itemId: Int) {
         val consumed = onItemSelectedListener?.invoke(itemId) ?: true
         if (consumed) {

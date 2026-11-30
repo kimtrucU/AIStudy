@@ -45,7 +45,7 @@ class MainActivity : AppCompatActivity() {
 
     fun selectTab(itemId: Int) {
         if (::bottomNav.isInitialized) {
-            bottomNav.selectedItemId = itemId
+            bottomNav.navigateTo(itemId)
         }
     }
 
@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleOpenIntent(intent: Intent?) {
         if (intent == null) {
-            bottomNav.selectedItemId = R.id.nav_home
+            bottomNav.navigateTo(R.id.nav_home)
             return
         }
         val qaId = intent.getLongExtra(EXTRA_QA_ID, -1)
@@ -137,15 +137,15 @@ class MainActivity : AppCompatActivity() {
             val answer = Intent(this, AnswerActivity::class.java)
             answer.putExtra(AnswerActivity.EXTRA_QA_ID, qaId)
             startActivity(answer)
-            bottomNav.selectedItemId = R.id.nav_history
+            bottomNav.navigateTo(R.id.nav_history)
             return
         }
-        bottomNav.selectedItemId = when (intent.getStringExtra(EXTRA_OPEN_TAB)) {
+        bottomNav.navigateTo(when (intent.getStringExtra(EXTRA_OPEN_TAB)) {
             TAB_ASK -> R.id.nav_ask
             TAB_HISTORY -> R.id.nav_history
             TAB_PROGRESS -> R.id.nav_progress
             else -> R.id.nav_home
-        }
+        })
     }
 
     private fun requestNotificationPermissionIfNeeded() {
