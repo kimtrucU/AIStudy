@@ -70,14 +70,29 @@ class LoginActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.auth_error_password_short, Toast.LENGTH_SHORT).show()
             return
         }
+        val lockMs = LoginThrottle.remainingLockMs(this, email)
+        if (lockMs > 0) {
+            val minutes = ((lockMs + 59_999) / 60_000).toInt()
+            Toast.makeText(this, getString(R.string.auth_error_locked, minutes), Toast.LENGTH_LONG).show()
+            return
+        }
         try {
             val userDao = AppDatabase.getInstance(this).userDao()
             val user = userDao.findByEmail(email)
 
             if (user == null || !PasswordHasher.matches(password, user.password)) {
-                Toast.makeText(this, R.string.auth_error_invalid_credentials, Toast.LENGTH_SHORT).show()
+                // Same generic message for unknown e-mail and wrong password; count the failure.
+                val left = LoginThrottle.recordFailure(this, email)
+                val msg = if (left == 0) {
+                    getString(R.string.auth_error_locked, LoginThrottle.LOCK_MINUTES)
+                } else {
+                    getString(R.string.auth_error_invalid_credentials) + " " +
+                        getString(R.string.auth_attempts_left, left)
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                 return
             }
+            LoginThrottle.recordSuccess(this, email)
 
             getSharedPreferences(PREFS_AUTH, MODE_PRIVATE)
                 .edit()
