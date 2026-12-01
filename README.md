@@ -42,9 +42,20 @@ The Gemini API key is **never stored in the repository**.
    ```
 
    No spaces and no quotation marks.
-3. In Android Studio choose **File → Sync Project with Gradle Files**.
+3. In Android Studio choose **File → Sync Project with Gradle Files**, then rebuild and reinstall the app – the key is compiled into the APK, so changing it requires a new build.
 
 The build reads this value into `BuildConfig.GEMINI_API_KEY`. If it is missing, the app shows *"Gemini API key is not configured in BuildConfig."* and does not send the question.
+
+What the app shows if the key cannot be used (nothing is saved and no XP is given; tap **Retry** once fixed):
+
+| Message in the app | Gemini response | What to do |
+|---|---|---|
+| "the AI key was rejected (HTTP 401/403)" | key expired, deleted or wrong | ask the lecturer for a new key |
+| "the AI quota or credit has run out (HTTP 402)" | project has no prepaid credit | the project owner adds credit in AI Studio → Projects → Billing |
+| "the AI quota or credit has run out (HTTP 429)" | rate limit reached | wait and retry |
+| "No internet connection" | no network | connect and retry |
+
+AI service status (01/12/2026): the first key ran out of credit (HTTP 402, 20 and 28/11) and was then refused (HTTP 401, 30/11). A new key was issued on 01/12/2026; it is accepted but its project has no prepaid credit (HTTP 402), so live answers cannot be shown until credit is added.
 
 Security notes:
 - `local.properties` is listed in `.gitignore`; check that it never appears in a commit.
@@ -112,7 +123,7 @@ For assessment, use a demo account created on the test device, or register a new
 ```bash
 ./gradlew test
 ```
-or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password hashing (`PasswordHasher`), XP rules (`XpRules`), unlock rules (`UnlockCatalog`), AI error classification (`AiUnavailableException`) and the under-16 age rule (`GuardianConsent`) – 13 tests.
+or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password hashing (`PasswordHasher`), XP rules (`XpRules`), unlock rules (`UnlockCatalog`), AI error classification (`AiUnavailableException`), the answer parser that refuses unreadable or incomplete AI replies (`AnswerParser`), the prompt built from level and style (`AskPrompt`) and the under-16 age rule (`GuardianConsent`) – 22 tests.
 
 **Manual test checklist** (record date, device, actual result and Pass/Fail):
 1. Register, sign out and sign in again; wrong password is rejected.
@@ -134,5 +145,5 @@ or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password has
 - The API key is compiled into the APK (sent in the `x-goog-api-key` header); a server proxy is needed to keep it off the device.
 - Leaderboard friends are demonstration data.
 - If a Gemini request fails (no network, key refused, credit or rate limit reached), the app shows the cause with a Retry button; nothing is saved and no XP is given.
-- Home shows placeholder figures (85 % daily goal, study plan bars).
+- The Study Plan bars and the Flashcards card on Home are interface only and have not been tested.
 - Requires Android 13 or later.
