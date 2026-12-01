@@ -55,7 +55,7 @@ What the app shows if the key cannot be used (nothing is saved and no XP is give
 | "the AI quota or credit has run out (HTTP 429)" | rate limit reached | wait and retry |
 | "No internet connection" | no network | connect and retry |
 
-AI service status (01/12/2026): the first key ran out of credit (HTTP 402, 20 and 28/11) and was then refused (HTTP 401, 30/11). A new key was issued on 01/12/2026; it is accepted but its project has no prepaid credit (HTTP 402), so live answers cannot be shown until credit is added.
+AI service status (01/12/2026): the first key ran out of credit (HTTP 402, 20 and 28/11) and was then refused (HTTP 401, 30/11). A new key was issued on 01/12/2026; it is accepted, but up to the last check (01/12/2026 23:06) its project reported no prepaid credit (HTTP 402), so live answers cannot be shown until credit is available.
 
 Security notes:
 - `local.properties` is listed in `.gitignore`; check that it never appears in a commit.
@@ -123,7 +123,7 @@ For assessment, use a demo account created on the test device, or register a new
 ```bash
 ./gradlew test
 ```
-or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password hashing (`PasswordHasher`), XP rules (`XpRules`), unlock rules (`UnlockCatalog`), AI error classification (`AiUnavailableException`), the answer parser that refuses unreadable or incomplete AI replies (`AnswerParser`), the prompt built from level and style (`AskPrompt`) and the under-16 age rule (`GuardianConsent`) – 22 tests.
+or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password hashing (`PasswordHasher`), XP rules (`XpRules`), unlock rules (`UnlockCatalog`), AI error classification (`AiUnavailableException`), the answer parser that refuses unreadable or incomplete AI replies (`AnswerParser`), the prompt built from level and style (`AskPrompt`), the Study Plan figures (`StudyPlanStats`) and the under-16 age rule (`GuardianConsent`) – 24 tests.
 
 **Manual test checklist** (record date, device, actual result and Pass/Fail):
 1. Register, sign out and sign in again; wrong password is rejected.
@@ -145,5 +145,5 @@ or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password has
 - The API key is compiled into the APK (sent in the `x-goog-api-key` header); a server proxy is needed to keep it off the device.
 - Leaderboard friends are demonstration data.
 - If a Gemini request fails (no network, key refused, credit or rate limit reached), the app shows the cause with a Retry button; nothing is saved and no XP is given.
-- The Study Plan bars and the Flashcards card on Home are interface only and have not been tested.
+- The Study Plan card on Home shows weekly figures only (no planning or reminders); the Flashcards card is interface only.
 - Requires Android 13 or later.
