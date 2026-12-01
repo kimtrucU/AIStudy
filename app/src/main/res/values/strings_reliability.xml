@@ -25,4 +25,6 @@
     <string name="progress_edit_preferences">Settings</string>
     <string name="onboarding_save">Save changes</string>
     <string name="onboarding_saved">Learning preferences saved. New answers will use them.</string>
+    <!-- Home progress ring (D-02) -->
+    <string name="home_next_level">To next level</string>
 </resources>

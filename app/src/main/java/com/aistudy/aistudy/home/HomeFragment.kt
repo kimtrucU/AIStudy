@@ -178,7 +178,8 @@ class HomeFragment : Fragment() {
         tvLevelBadge.text = level.toString()
         tvStreak.text = getString(R.string.home_streak_days, streak)
         tvXpLabel.text = getString(R.string.home_xp_progress, xp, nextXp)
-        val displayPct = if (xp == 0) 85 else xpPct
+        // D-02: show the real progress towards the next level instead of a placeholder 85 %
+        val displayPct = xpPct
         tvXpPercent.text = getString(R.string.home_xp_percent, displayPct)
         progressXp.progress = displayPct
         tvGreeting.text = getString(R.string.home_greeting, fullName)
