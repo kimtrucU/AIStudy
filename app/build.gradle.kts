@@ -59,6 +59,8 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.work.runtime)
     testImplementation(libs.junit)
+    // Real org.json for JVM unit tests (the Android stub throws "not mocked")
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 }

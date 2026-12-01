@@ -35,7 +35,6 @@ import com.aistudy.aistudy.database.ProfileDefaults
 import com.aistudy.aistudy.database.QuestionAnswer
 import com.aistudy.aistudy.xp.XpRules
 import com.google.android.material.button.MaterialButton
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -49,7 +48,6 @@ class AskFragment : Fragment() {
         private const val TAG = "AskFragment"
         const val XP_PER_QUESTION = 50
         const val MAX_QUESTION_CHARS = 2000
-        private val VALID_SUBJECTS = setOf("math", "science", "code", "history", "language", "other")
 
         private fun encodeFileBase64(file: File, fallbackMime: String?): Pair<String, String> {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -423,7 +421,7 @@ class AskFragment : Fragment() {
         val style = profile?.style ?: ProfileDefaults.STYLE_STEPWISE
 
         val historyContext = buildConversationContext()
-        val prompt = buildPrompt(level, style, questionFinal, historyContext)
+        val prompt = AskPrompt.build(level, style, questionFinal, historyContext)
         val imagePath = file?.absolutePath
 
         val userMsg = ChatMessage(
@@ -488,31 +486,18 @@ class AskFragment : Fragment() {
                 )
                 Log.d(TAG, "live AI response length=${rawResponse.length}")
 
-                val json = try {
-                    JSONObject(extractJson(rawResponse))
-                } catch (e: Exception) {
-                    throw IllegalStateException("unreadable AI reply", e)
-                }
-                var subject = json.optString("subject", "other").lowercase()
-                if (!isValidSubject(subject)) subject = "other"
-                var difficulty = json.optString("difficulty", "medium")
-                if (!isValidDifficulty(difficulty)) difficulty = "medium"
-                val stepsArray = json.getJSONArray("steps")
-                val finalAnswer = json.getString("finalAnswer")
-                if (stepsArray.length() == 0 || finalAnswer.isBlank()) {
-                    throw IllegalStateException("incomplete AI reply")
-                }
+                val parsed = AnswerParser.parse(rawResponse)
 
                 // Only a complete live answer is saved and rewarded (FR-04, TC-13)
                 val qa = QuestionAnswer()
                 qa.userId = pending.userId
-                qa.subject = subject
+                qa.subject = parsed.subject
                 qa.question = pending.question
-                qa.steps = stepsArray.toString()
-                qa.finalAnswer = finalAnswer
+                qa.steps = parsed.steps.toString()
+                qa.finalAnswer = parsed.finalAnswer
                 qa.starred = false
                 qa.createdAt = System.currentTimeMillis()
-                qa.difficulty = difficulty
+                qa.difficulty = parsed.difficulty
                 qa.extrasJson = null
                 qa.reviewedAt = 0
                 qa.reviewedSeconds = 0
@@ -534,10 +519,10 @@ class AskFragment : Fragment() {
                             isUser = false,
                             isLoading = false,
                             qaId = qaId,
-                            subject = subject,
-                            difficulty = difficulty,
-                            stepsJson = stepsArray.toString(),
-                            finalAnswer = finalAnswer
+                            subject = parsed.subject,
+                            difficulty = parsed.difficulty,
+                            stepsJson = parsed.steps.toString(),
+                            finalAnswer = parsed.finalAnswer
                         )
                     )
                 }
@@ -594,16 +579,6 @@ class AskFragment : Fragment() {
         }
     }
 
-    private fun isValidSubject(subject: String): Boolean {
-        return VALID_SUBJECTS.contains(subject)
-    }
-
-    private fun isValidDifficulty(difficulty: String): Boolean {
-        return difficulty == "easy" ||
-            difficulty == "medium" ||
-            difficulty == "hard"
-    }
-
     private fun updateChatModeUi() {
         val inChat = chatMessages.isNotEmpty()
         scrollAsk.visibility = if (inChat) View.GONE else View.VISIBLE
@@ -634,56 +609,6 @@ class AskFragment : Fragment() {
             "language" -> getString(R.string.subject_language)
             else -> getString(R.string.subject_other)
         }
-    }
-
-    private fun buildPrompt(
-        level: String,
-        style: String,
-        question: String,
-        historyContext: String
-    ): String {
-        val levelText = when (level) {
-            ProfileDefaults.LEVEL_JUNIOR -> "middle school student"
-            ProfileDefaults.LEVEL_UNI -> "university student"
-            else -> "high school student"
-        }
-        val styleText = when (style) {
-            ProfileDefaults.STYLE_SHORT -> "Keep explanations concise and to the point."
-            ProfileDefaults.STYLE_DETAILED -> "Provide detailed explanations with extra context and examples."
-            else -> "Explain step by step with clear reasoning for each step."
-        }
-        return "You are AI Study Mentor, a study tutor in English for a $levelText.\n" +
-            styleText + "\n" +
-            "Always answer in English. Put math formulas in the \"expr\" field of the matching step.\n" +
-            "Classify the subject correctly (math/science/code/history/language/other).\n" +
-            "Also rate difficulty as easy, medium, or hard for this student.\n" +
-            "If an image is attached, read the problem from the image carefully.\n\n" +
-            "Return ONLY valid JSON (no markdown) with this structure:\n" +
-            "{\n" +
-            "  \"subject\": \"math|science|code|history|language|other\",\n" +
-            "  \"difficulty\": \"easy|medium|hard\",\n" +
-            "  \"steps\": [{\"title\": \"optional\", \"body\": \"required\", \"expr\": \"optional\"}],\n" +
-            "  \"finalAnswer\": \"string\"\n" +
-            "}\n\n" +
-            historyContext +
-            "Question: " + question
-    }
-
-    private fun extractJson(raw: String): String {
-        val text = raw.trim()
-        if (text.startsWith("```")) {
-            val start = text.indexOf('{')
-            val end = text.lastIndexOf('}')
-            if (start >= 0 && end > start) {
-                return text.substring(start, end + 1)
-            }
-        }
-        val start = text.indexOf('{')
-        val end = text.lastIndexOf('}')
-        if (start >= 0 && end > start) {
-            return text.substring(start, end + 1)
-        }
-        return text
     }
 
     private fun setLoading(loading: Boolean) {
