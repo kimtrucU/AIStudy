@@ -123,7 +123,7 @@ For assessment, use a demo account created on the test device, or register a new
 ```bash
 ./gradlew test
 ```
-or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password hashing (`PasswordHasher`), XP rules (`XpRules`), unlock rules (`UnlockCatalog`), AI error classification (`AiUnavailableException`), the answer parser that refuses unreadable or incomplete AI replies (`AnswerParser`), the prompt built from level and style (`AskPrompt`), the Study Plan figures (`StudyPlanStats`) and the under-16 age rule (`GuardianConsent`) – 24 tests.
+or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password hashing (`PasswordHasher`), XP rules (`XpRules`), unlock rules (`UnlockCatalog`), AI error classification (`AiUnavailableException`), the answer parser that refuses unreadable or incomplete AI replies (`AnswerParser`), the prompt built from level and style (`AskPrompt`), the Study Plan figures (`StudyPlanStats`) and the under-16 age rule and guardian code (`GuardianConsent`) – 26 tests.
 
 **Manual test checklist** (record date, device, actual result and Pass/Fail):
 1. Register, sign out and sign in again; wrong password is rejected.
@@ -135,12 +135,12 @@ or right-click `app/src/test` → *Run 'Tests in app'*. Tests cover password has
 7. Airplane mode → History opens; sending a question shows "No internet connection" with a Retry button and nothing is saved.
 8. Send a question over 2,000 characters → refused before sending.
 9. Five wrong passwords → sign-in locked for five minutes.
-10. Register with a birth year under 16 → guardian e-mail and consent are required.
+10. Register with a birth year under 16 → the phone's e-mail app opens with a six-digit code for the guardian; asking the AI shows *Guardian confirmation needed* until that code is entered (debug builds also write the code to Logcat, tag `GuardianConsent`, for testing on an emulator without a mail account).
 
 ## 9. Known limitations
 
 - Data is stored only on the device (no sync or restore on another phone).
-- Guardian consent for learners under 16 is a declaration; the guardian is not asked to confirm by e-mail.
+- Guardian consent for learners under 16 is confirmed with a code sent from the phone's e-mail app; the consent record is stored on the device only, not on a server.
 - The daily limit (20 AI requests per user), the 2,000-character limit and the sign-in lock-out are enforced on the device only and reset if app data is cleared; there is no usage logging.
 - The API key is compiled into the APK (sent in the `x-goog-api-key` header); a server proxy is needed to keep it off the device.
 - Leaderboard friends are demonstration data.
