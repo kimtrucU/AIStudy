@@ -151,6 +151,32 @@ class HomeFragment : Fragment() {
         startActivity(intent)
     }
 
+    /** TC-18: Study Plan bars from the learner's own answers instead of placeholder values. */
+    private fun bindStudyPlan(answers: List<com.aistudy.aistudy.database.QuestionAnswer>) {
+        val root = view ?: return
+        val week = StudyPlanStats.compute(
+            answers.map { StudyPlanStats.Item(it.createdAt, it.starred, it.reviewedAt) },
+            System.currentTimeMillis()
+        )
+        root.findViewById<ProgressBar>(R.id.bar_plan_questions)?.progress = week.questionsPercent
+        root.findViewById<ProgressBar>(R.id.bar_plan_days)?.progress = week.activeDaysPercent
+        root.findViewById<ProgressBar>(R.id.bar_plan_review)?.progress = week.reviewedPercent
+        root.findViewById<android.widget.TextView>(R.id.tv_plan_summary)?.text = getString(
+            R.string.home_plan_summary, week.questionsThisWeek, StudyPlanStats.WEEKLY_QUESTION_TARGET,
+            week.activeDays, week.starredReviewed, week.starredTotal
+        )
+        val dayIds = intArrayOf(R.id.tv_plan_mon, R.id.tv_plan_tue, R.id.tv_plan_wed, R.id.tv_plan_thu,
+            R.id.tv_plan_fri, R.id.tv_plan_sat, R.id.tv_plan_sun)
+        dayIds.forEachIndexed { i, id ->
+            root.findViewById<android.widget.TextView>(id)?.apply {
+                val today = i == week.todayIndex
+                setTypeface(null, if (today) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(androidx.core.content.ContextCompat.getColor(context,
+                    if (today) R.color.auth_foreground else R.color.auth_muted_foreground))
+            }
+        }
+    }
+
     private fun loadDashboard() {
         val ctx = context ?: return
 
@@ -183,6 +209,7 @@ class HomeFragment : Fragment() {
         tvXpPercent.text = getString(R.string.home_xp_percent, displayPct)
         progressXp.progress = displayPct
         tvGreeting.text = getString(R.string.home_greeting, fullName)
+        bindStudyPlan(qaDao.getByUserId(userId))
 
         if (profile != null) {
             activity?.findViewById<View>(R.id.main)?.setBackgroundResource(

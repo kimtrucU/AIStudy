@@ -27,4 +27,6 @@
     <string name="onboarding_saved">Learning preferences saved. New answers will use them.</string>
     <!-- Home progress ring (D-02) -->
     <string name="home_next_level">To next level</string>
+    <!-- Study Plan card (TC-18) -->
+    <string name="home_plan_summary">Questions %1$d/%2$d · Active days %3$d/7 · Starred reviewed %4$d/%5$d</string>
 </resources>
