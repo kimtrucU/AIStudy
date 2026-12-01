@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ask: validation, quota and AI errors (assessor feedback P5/P6, FB-01) -->
+    <string name="ask_too_long">Your question is %1$d characters. The limit is %2$d characters – please shorten it.</string>
+    <string name="ask_quota_reached">You have used all %1$d AI questions for today. You can review History and practise; new questions reopen tomorrow.</string>
+    <string name="ask_quota_left">%1$d AI questions left today</string>
+    <string name="ask_error_quota">AI service unavailable: the AI quota or credit has run out (HTTP %1$d). Your question was not saved and no XP was given.</string>
+    <string name="ask_error_key">AI service unavailable: the AI key was rejected (HTTP %1$d). Your question was not saved and no XP was given.</string>
+    <string name="ask_error_network">No internet connection. Your question was not sent or saved – connect and tap Retry.</string>
+    <string name="ask_error_service">The AI service did not return an answer. Your question was not saved and no XP was given.</string>
+    <string name="ask_error_format">The AI reply could not be read. Your question was not saved and no XP was given.</string>
+    <string name="ask_retry">↻ Retry</string>
+    <!-- Sign-in throttling (TC-04) -->
+    <string name="auth_attempts_left">%1$d attempts left before a short lock.</string>
+    <string name="auth_error_locked">Too many failed sign-ins. Please try again in %1$d minute(s).</string>
+    <!-- Sign-up age and guardian consent (TC-03, NFR-04) -->
+    <string name="auth_label_birth_year">Birth year (e.g. 2010)</string>
+    <string name="auth_label_guardian_email">Parent or guardian email</string>
+    <string name="auth_guardian_note">Students under 16 need a parent or guardian to confirm. A six-digit code will be e-mailed to them; AI questions stay locked until the code is entered.</string>
+    <string name="auth_guardian_consent">I understand that my parent or guardian must confirm before I can ask the AI.</string>
+    <string name="auth_error_birth_year">Please enter a valid birth year.</string>
+    <string name="auth_error_guardian_email">Please enter a valid parent or guardian email.</string>
+    <string name="auth_error_guardian_consent">Please tick the box to confirm that your parent or guardian will be asked to approve.</string>
+    <!-- Edit learning preferences after onboarding (TC-05) -->
+    <string name="progress_edit_preferences">Settings</string>
+    <string name="onboarding_save">Save changes</string>
+    <string name="onboarding_saved">Learning preferences saved. New answers will use them.</string>
+    <!-- Home progress ring (D-02) -->
+    <string name="home_next_level">To next level</string>
+    <!-- Study Plan card (TC-18) -->
+    <string name="home_plan_summary">Questions %1$d/%2$d · Active days %3$d/7 · Starred reviewed %4$d/%5$d</string>
+    <!-- Guardian confirmation code (TC-03) -->
+    <string name="consent_sent_to_guardian">Account created. Send the e-mail with the confirmation code to your parent or guardian.</string>
+    <string name="consent_email_subject">AI Study – please confirm your child\'s account</string>
+    <string name="consent_email_body">Hello,\n\n%1$s has created an AI Study account and is under 16. AI Study sends typed or photographed homework questions to an AI service (Google Gemini) to get step-by-step explanations; questions and answers are stored only on the phone.\n\nIf you agree, enter this code on your child\'s phone when asked:\n\n%2$s\n\nIf you do not agree, ignore this e-mail; the AI stays locked.</string>
+    <string name="consent_email_chooser">Send the code to the guardian</string>
+    <string name="consent_dialog_title">Guardian confirmation needed</string>
+    <string name="consent_dialog_message">Your account is waiting for your parent or guardian (%1$s). Ask them to enter the six-digit code from the e-mail.</string>
+    <string name="consent_dialog_locked">Too many wrong codes. Send a new code to %1$s.</string>
+    <string name="consent_code_hint">Six-digit code</string>
+    <string name="consent_confirm">Confirm</string>
+    <string name="consent_resend">Send new code</string>
+    <string name="consent_granted">Guardian confirmed. You can now ask the AI.</string>
+    <string name="consent_wrong_code">Wrong code. Please check the e-mail and try again.</string>
+    <string name="consent_locked_toast">Too many wrong codes. Send a new code to the guardian.</string>
+</resources>
