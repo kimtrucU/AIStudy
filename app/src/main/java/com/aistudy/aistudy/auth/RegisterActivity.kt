@@ -132,20 +132,17 @@ class RegisterActivity : AppCompatActivity() {
                 .apply()
 
             ProfileDefaults.ensureExists(AppDatabase.getInstance(this).profileDao(), userId)
-            GuardianConsent.save(
-                this,
-                userId,
-                birthYear,
-                if (needsConsent) GuardianConsent.Status.GRANTED_BY_DECLARATION
-                else GuardianConsent.Status.NOT_REQUIRED,
-                if (needsConsent) guardianEmail else null
-            )
-
+            val consentCode = GuardianConsent.register(this, userId, birthYear, if (needsConsent) guardianEmail else null)
             Toast.makeText(this, R.string.auth_success_register, Toast.LENGTH_SHORT).show()
             val intent = Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }
             startActivity(intent)
+            if (consentCode != null) {
+                // TC-03: the account stays AWAITING until the guardian's code is entered.
+                Toast.makeText(this, R.string.consent_sent_to_guardian, Toast.LENGTH_LONG).show()
+                GuardianConsent.emailGuardian(this, guardianEmail, fullName, consentCode)
+            }
             finish()
         } catch (_: SQLiteConstraintException) {
             Toast.makeText(this, R.string.auth_error_email_taken, Toast.LENGTH_SHORT).show()

@@ -16,11 +16,11 @@
     <!-- Sign-up age and guardian consent (TC-03, NFR-04) -->
     <string name="auth_label_birth_year">Birth year (e.g. 2010)</string>
     <string name="auth_label_guardian_email">Parent or guardian email</string>
-    <string name="auth_guardian_note">Students under 16 need a parent or guardian to agree before the account is created.</string>
-    <string name="auth_guardian_consent">My parent or guardian has read how AI Study uses my questions and agrees that I can use it.</string>
+    <string name="auth_guardian_note">Students under 16 need a parent or guardian to confirm. A six-digit code will be e-mailed to them; AI questions stay locked until the code is entered.</string>
+    <string name="auth_guardian_consent">I understand that my parent or guardian must confirm before I can ask the AI.</string>
     <string name="auth_error_birth_year">Please enter a valid birth year.</string>
     <string name="auth_error_guardian_email">Please enter a valid parent or guardian email.</string>
-    <string name="auth_error_guardian_consent">A parent or guardian must agree before an under-16 account can be created.</string>
+    <string name="auth_error_guardian_consent">Please tick the box to confirm that your parent or guardian will be asked to approve.</string>
     <!-- Edit learning preferences after onboarding (TC-05) -->
     <string name="progress_edit_preferences">Settings</string>
     <string name="onboarding_save">Save changes</string>
@@ -29,4 +29,18 @@
     <string name="home_next_level">To next level</string>
     <!-- Study Plan card (TC-18) -->
     <string name="home_plan_summary">Questions %1$d/%2$d · Active days %3$d/7 · Starred reviewed %4$d/%5$d</string>
+    <!-- Guardian confirmation code (TC-03) -->
+    <string name="consent_sent_to_guardian">Account created. Send the e-mail with the confirmation code to your parent or guardian.</string>
+    <string name="consent_email_subject">AI Study – please confirm your child\'s account</string>
+    <string name="consent_email_body">Hello,\n\n%1$s has created an AI Study account and is under 16. AI Study sends typed or photographed homework questions to an AI service (Google Gemini) to get step-by-step explanations; questions and answers are stored only on the phone.\n\nIf you agree, enter this code on your child\'s phone when asked:\n\n%2$s\n\nIf you do not agree, ignore this e-mail; the AI stays locked.</string>
+    <string name="consent_email_chooser">Send the code to the guardian</string>
+    <string name="consent_dialog_title">Guardian confirmation needed</string>
+    <string name="consent_dialog_message">Your account is waiting for your parent or guardian (%1$s). Ask them to enter the six-digit code from the e-mail.</string>
+    <string name="consent_dialog_locked">Too many wrong codes. Send a new code to %1$s.</string>
+    <string name="consent_code_hint">Six-digit code</string>
+    <string name="consent_confirm">Confirm</string>
+    <string name="consent_resend">Send new code</string>
+    <string name="consent_granted">Guardian confirmed. You can now ask the AI.</string>
+    <string name="consent_wrong_code">Wrong code. Please check the e-mail and try again.</string>
+    <string name="consent_locked_toast">Too many wrong codes. Send a new code to the guardian.</string>
 </resources>

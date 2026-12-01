@@ -407,6 +407,12 @@ class AskFragment : Fragment() {
         if (userId == -1L) return
 
         // FR-09 / NFR-08: daily request limit per student (TC-15)
+        // TC-03: an under-16 account cannot use the AI until the guardian has confirmed.
+        if (com.aistudy.aistudy.auth.GuardianConsent.isBlocked(requireContext(), userId)) {
+            showGuardianCodeDialog(userId)
+            return
+        }
+
         if (!AskQuota.canAsk(requireContext(), userId)) {
             Toast.makeText(
                 requireContext(),
@@ -609,6 +615,39 @@ class AskFragment : Fragment() {
             "language" -> getString(R.string.subject_language)
             else -> getString(R.string.subject_other)
         }
+    }
+
+    private fun showGuardianCodeDialog(userId: Long) {
+        val ctx = requireContext()
+        val gc = com.aistudy.aistudy.auth.GuardianConsent
+        val locked = gc.status(ctx, userId) == com.aistudy.aistudy.auth.GuardianConsent.Status.LOCKED
+        val input = EditText(ctx).apply {
+            hint = getString(R.string.consent_code_hint)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+        }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setTitle(R.string.consent_dialog_title)
+            .setMessage(getString(if (locked) R.string.consent_dialog_locked else R.string.consent_dialog_message,
+                gc.guardianEmail(ctx, userId) ?: ""))
+            .setNegativeButton(R.string.consent_resend) { _, _ ->
+                val email = gc.guardianEmail(ctx, userId) ?: return@setNegativeButton
+                val name = AppDatabase.getInstance(ctx).userDao().getById(userId)?.fullName ?: ""
+                gc.emailGuardian(ctx, email, name, gc.reissue(ctx, userId))
+            }
+            .setNeutralButton(android.R.string.cancel, null)
+        if (!locked) {
+            dialog.setView(input).setPositiveButton(R.string.consent_confirm) { _, _ ->
+                val result = gc.confirm(ctx, userId, input.text.toString())
+                val msg = when (result) {
+                    com.aistudy.aistudy.auth.GuardianConsent.Status.GRANTED -> R.string.consent_granted
+                    com.aistudy.aistudy.auth.GuardianConsent.Status.LOCKED -> R.string.consent_locked_toast
+                    else -> R.string.consent_wrong_code
+                }
+                Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+        dialog.show()
     }
 
     private fun setLoading(loading: Boolean) {
