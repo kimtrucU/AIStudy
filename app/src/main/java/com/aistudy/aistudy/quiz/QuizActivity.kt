@@ -14,8 +14,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.aistudy.aistudy.BuildConfig
 import com.aistudy.aistudy.R
+import com.aistudy.aistudy.ask.AiUnavailableException
 import com.aistudy.aistudy.ask.GeminiClient
 import com.aistudy.aistudy.auth.LoginActivity
 import com.aistudy.aistudy.database.AppDatabase
@@ -146,9 +146,8 @@ class QuizActivity : AppCompatActivity() {
             return
         }
 
-        val apiKey = BuildConfig.GEMINI_API_KEY
-        if (apiKey.isEmpty() || apiKey == "YOUR_KEY_HERE" || apiKey == "YOUR_REAL_GEMINI_API_KEY") {
-            Toast.makeText(this, R.string.quiz_no_api_key, Toast.LENGTH_LONG).show()
+        if (!GeminiClient.isConfigured()) {
+            Toast.makeText(this, R.string.ai_proxy_missing, Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -162,7 +161,7 @@ class QuizActivity : AppCompatActivity() {
 
         executor.execute {
             try {
-                val raw = GeminiClient.ask(apiKey, prompt)
+                val raw = GeminiClient.ask(prompt)
                 val jsonText = extractJson(raw)
                 val root = JSONObject(jsonText)
                 val arr = root.getJSONArray("items")
@@ -220,9 +219,14 @@ class QuizActivity : AppCompatActivity() {
                     bindCurrentItem()
                 }
             } catch (e: Exception) {
+                val errRes = if (e is AiUnavailableException) {
+                    R.string.ai_unavailable
+                } else {
+                    R.string.ai_answer_invalid
+                }
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    Toast.makeText(this, R.string.quiz_error, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, errRes, Toast.LENGTH_LONG).show()
                     finish()
                 }
             }

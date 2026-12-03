@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_proxy_missing">AI proxy is not configured</string>
+    <string name="ai_unavailable">The AI service is not available right now. Please check your connection and try again.</string>
+    <string name="ai_answer_invalid">The AI returned an unexpected response. Please try again.</string>
+    <string name="ai_retry">Retry</string>
+</resources>

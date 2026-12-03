@@ -10,7 +10,7 @@ val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
 }
-val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY", "")
+val aiProxyUrl = localProperties.getProperty("AI_PROXY_URL", "").trim().removeSurrounding("\"")
 
 android {
     namespace = "com.aistudy.aistudy"
@@ -24,7 +24,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
+        buildConfigField("String", "AI_PROXY_URL", "\"$aiProxyUrl\"")
     }
 
     buildFeatures {

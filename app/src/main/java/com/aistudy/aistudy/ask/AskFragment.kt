@@ -27,7 +27,6 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
-import com.aistudy.aistudy.BuildConfig
 import com.aistudy.aistudy.R
 import com.aistudy.aistudy.answer.AnswerActivity
 import com.aistudy.aistudy.auth.LoginActivity
@@ -37,6 +36,7 @@ import com.aistudy.aistudy.database.ProfileDefaults
 import com.aistudy.aistudy.database.QuestionAnswer
 import com.aistudy.aistudy.xp.XpRules
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.snackbar.Snackbar
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -51,12 +51,6 @@ class AskFragment : Fragment() {
         private const val TAG = "AskFragment"
         const val XP_PER_QUESTION = 50
         private val VALID_SUBJECTS = setOf("math", "science", "code", "history", "language", "other")
-
-        private fun maskKey(key: String?): String {
-            if (key.isNullOrEmpty()) return "null"
-            if (key.length <= 8) return "***"
-            return key.substring(0, 4) + "..." + key.substring(key.length - 4)
-        }
 
         private fun encodeFileBase64(file: File, fallbackMime: String?): Pair<String, String> {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -397,10 +391,22 @@ class AskFragment : Fragment() {
             questionInput
         }
 
-        val apiKey = BuildConfig.GEMINI_API_KEY
-        Log.d(TAG, "apiKey=${maskKey(apiKey)}")
-        if (apiKey.isEmpty() || apiKey == "YOUR_REAL_GEMINI_API_KEY" || apiKey == "YOUR_KEY_HERE") {
-            Toast.makeText(requireContext(), R.string.ask_no_api_key, Toast.LENGTH_LONG).show()
+        if (!GeminiClient.isConfigured()) {
+            Toast.makeText(requireContext(), R.string.ai_proxy_missing, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val fallbackMime = selectedMimeType
+        clearSelectedImage()
+        editQuestion.setText("")
+        submitQuestion(questionFinal, file, fallbackMime)
+    }
+
+    private fun submitQuestion(questionFinal: String, file: File?, fallbackMime: String?) {
+        if (!GeminiClient.isConfigured()) {
+            context?.let {
+                Toast.makeText(it, R.string.ai_proxy_missing, Toast.LENGTH_LONG).show()
+            }
             return
         }
 
@@ -413,7 +419,6 @@ class AskFragment : Fragment() {
         val qaDao = db.questionAnswerDao()
 
         val historyContext = buildConversationContext()
-        val fallbackMime = selectedMimeType
         val imagePath = file?.absolutePath
 
         val userMsg = ChatMessage(
@@ -436,8 +441,6 @@ class AskFragment : Fragment() {
         updateChatModeUi()
         rvChat.scrollToPosition(aiPosition)
 
-        clearSelectedImage()
-        editQuestion.setText("")
         setLoading(true)
 
         executor?.execute {
@@ -453,7 +456,6 @@ class AskFragment : Fragment() {
                     null
                 }
                 val rawResponse = GeminiClient.ask(
-                    apiKey = apiKey,
                     prompt = prompt,
                     imageBase64 = encodedImage?.first,
                     mimeType = encodedImage?.second,
@@ -529,20 +531,33 @@ class AskFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "ask failed", e)
+                val errorResId = if (e is AiUnavailableException) {
+                    R.string.ai_unavailable
+                } else {
+                    R.string.ai_answer_invalid
+                }
                 val act = activity ?: return@execute
                 act.runOnUiThread {
                     if (!isAdded) return@runOnUiThread
                     setLoading(false)
+                    val errorMsg = getString(errorResId)
                     val idx = chatMessages.indexOfFirst { it.id == aiMsgId }
                     if (idx >= 0) {
                         chatMessages[idx] = ChatMessage(
                             id = aiMsgId,
                             isUser = false,
                             isLoading = false,
-                            errorText = "Error: ${e.message}"
+                            errorText = errorMsg
                         )
                         chatAdapter.notifyItemChanged(idx)
                         rvChat.smoothScrollToPosition(idx)
+                    }
+                    view?.let { root ->
+                        Snackbar.make(root, errorMsg, Snackbar.LENGTH_LONG)
+                            .setAction(R.string.ai_retry) {
+                                submitQuestion(questionFinal, file, fallbackMime)
+                            }
+                            .show()
                     }
                 }
             }

@@ -4,7 +4,6 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.os.Bundle
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageButton
@@ -18,8 +17,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.aistudy.aistudy.BuildConfig
 import com.aistudy.aistudy.R
+import com.aistudy.aistudy.ask.AiUnavailableException
 import com.aistudy.aistudy.ask.GeminiClient
 import com.aistudy.aistudy.database.AppDatabase
 import com.aistudy.aistudy.database.ProfileDao
@@ -272,10 +271,8 @@ class AnswerActivity : AppCompatActivity() {
     }
 
     private fun loadExtras(focusKey: String) {
-        if (TextUtils.isEmpty(BuildConfig.GEMINI_API_KEY) ||
-            "YOUR_KEY_HERE" == BuildConfig.GEMINI_API_KEY
-        ) {
-            Toast.makeText(this, R.string.ask_no_api_key, Toast.LENGTH_LONG).show()
+        if (!GeminiClient.isConfigured()) {
+            Toast.makeText(this, R.string.ai_proxy_missing, Toast.LENGTH_LONG).show()
             return
         }
         val item = qa ?: return
@@ -287,7 +284,7 @@ class AnswerActivity : AppCompatActivity() {
         val prompt = buildExtrasPrompt(item)
         executor?.execute {
             try {
-                val raw = GeminiClient.ask(BuildConfig.GEMINI_API_KEY, prompt)
+                val raw = GeminiClient.ask(prompt)
                 val jsonText = extractJson(raw)
                 val extras = JSONObject(jsonText)
                 val payload = extras.toString()
@@ -299,17 +296,22 @@ class AnswerActivity : AppCompatActivity() {
                     progressExtras.visibility = View.GONE
                     val text = formatExtra(extras, focusKey)
                     if (text.isNullOrEmpty()) {
-                        tvExtras.setText(R.string.answer_extras_error)
+                        tvExtras.setText(R.string.ai_answer_invalid)
                     } else {
                         tvExtras.text = text
                     }
                 }
             } catch (e: Exception) {
+                val errRes = if (e is AiUnavailableException) {
+                    R.string.ai_unavailable
+                } else {
+                    R.string.ai_answer_invalid
+                }
                 runOnUiThread {
                     extrasLoading = false
                     progressExtras.visibility = View.GONE
-                    tvExtras.setText(R.string.answer_extras_error)
-                    Toast.makeText(this, R.string.answer_extras_error, Toast.LENGTH_SHORT).show()
+                    tvExtras.setText(errRes)
+                    Toast.makeText(this, errRes, Toast.LENGTH_SHORT).show()
                 }
             }
         }

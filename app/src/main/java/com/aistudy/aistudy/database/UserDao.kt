@@ -19,4 +19,7 @@ interface UserDao {
 
     @Query("SELECT * FROM users WHERE id = :id LIMIT 1")
     fun getById(id: Long): User?
+
+    @Query("UPDATE users SET password = :passwordHash WHERE id = :id")
+    fun updatePassword(id: Long, passwordHash: String)
 }
