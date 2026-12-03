@@ -16,7 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.aistudy.aistudy.answer.AnswerActivity
 import com.aistudy.aistudy.ask.AskFragment
-import com.aistudy.aistudy.auth.LoginActivity
+import com.aistudy.aistudy.auth.LoginActivitys
 import com.aistudy.aistudy.database.AppDatabase
 import com.aistudy.aistudy.database.ProfileDefaults
 import com.aistudy.aistudy.history.HistoryFragment
