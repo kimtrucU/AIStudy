@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_unavailable">AI unavailable. Please check your internet connection and try again.</string>
+    <string name="ai_answer_invalid">The AI returned an unexpected response. Please try again.</string>
+    <string name="ai_retry">Retry</string>
+</resources>
