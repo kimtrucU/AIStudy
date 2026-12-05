@@ -16,6 +16,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.aistudy.aistudy.BuildConfig
 import com.aistudy.aistudy.R
+import com.aistudy.aistudy.ask.AiUnavailableException
 import com.aistudy.aistudy.ask.GeminiClient
 import com.aistudy.aistudy.auth.LoginActivity
 import com.aistudy.aistudy.database.AppDatabase
@@ -220,9 +221,14 @@ class QuizActivity : AppCompatActivity() {
                     bindCurrentItem()
                 }
             } catch (e: Exception) {
+                val errRes = if (e is AiUnavailableException) {
+                    R.string.ai_unavailable
+                } else {
+                    R.string.ai_answer_invalid
+                }
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    Toast.makeText(this, R.string.quiz_error, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, errRes, Toast.LENGTH_LONG).show()
                     finish()
                 }
             }

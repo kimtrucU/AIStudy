@@ -37,6 +37,7 @@ import com.aistudy.aistudy.database.ProfileDefaults
 import com.aistudy.aistudy.database.QuestionAnswer
 import com.aistudy.aistudy.xp.XpRules
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.snackbar.Snackbar
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -213,6 +214,10 @@ class AskFragment : Fragment() {
                 val intent = Intent(act, AnswerActivity::class.java)
                 intent.putExtra(AnswerActivity.EXTRA_QA_ID, qaId)
                 act.startActivity(intent)
+            },
+            onRetry = { question, imagePath, mimeType ->
+                val retryFile = imagePath?.let { File(it) }?.takeIf { it.exists() }
+                submitQuestion(question, retryFile, mimeType)
             },
             subjectLabelProvider = ::subjectLabel
         )
@@ -404,6 +409,21 @@ class AskFragment : Fragment() {
             return
         }
 
+        val fallbackMime = selectedMimeType
+        clearSelectedImage()
+        editQuestion.setText("")
+        submitQuestion(questionFinal, file, fallbackMime)
+    }
+
+    private fun submitQuestion(questionFinal: String, file: File?, fallbackMime: String?) {
+        val apiKey = BuildConfig.GEMINI_API_KEY
+        if (apiKey.isEmpty() || apiKey == "YOUR_REAL_GEMINI_API_KEY" || apiKey == "YOUR_KEY_HERE") {
+            context?.let {
+                Toast.makeText(it, R.string.ask_no_api_key, Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+
         val prefs = requireActivity().getSharedPreferences(LoginActivity.PREFS_AUTH, MODE_PRIVATE)
         val userId = prefs.getLong(LoginActivity.KEY_USER_ID, -1L)
         if (userId == -1L) return
@@ -413,7 +433,6 @@ class AskFragment : Fragment() {
         val qaDao = db.questionAnswerDao()
 
         val historyContext = buildConversationContext()
-        val fallbackMime = selectedMimeType
         val imagePath = file?.absolutePath
 
         val userMsg = ChatMessage(
@@ -436,8 +455,6 @@ class AskFragment : Fragment() {
         updateChatModeUi()
         rvChat.scrollToPosition(aiPosition)
 
-        clearSelectedImage()
-        editQuestion.setText("")
         setLoading(true)
 
         executor?.execute {
@@ -529,20 +546,36 @@ class AskFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "ask failed", e)
+                val errorResId = if (e is AiUnavailableException) {
+                    R.string.ai_unavailable
+                } else {
+                    R.string.ai_answer_invalid
+                }
                 val act = activity ?: return@execute
                 act.runOnUiThread {
                     if (!isAdded) return@runOnUiThread
                     setLoading(false)
+                    val errorMsg = getString(errorResId)
                     val idx = chatMessages.indexOfFirst { it.id == aiMsgId }
                     if (idx >= 0) {
                         chatMessages[idx] = ChatMessage(
                             id = aiMsgId,
                             isUser = false,
                             isLoading = false,
-                            errorText = "Error: ${e.message}"
+                            errorText = errorMsg,
+                            retryQuestion = questionFinal,
+                            retryImagePath = imagePath,
+                            retryMimeType = fallbackMime
                         )
                         chatAdapter.notifyItemChanged(idx)
                         rvChat.smoothScrollToPosition(idx)
+                    }
+                    view?.let { root ->
+                        Snackbar.make(root, errorMsg, Snackbar.LENGTH_LONG)
+                            .setAction(R.string.ai_retry) {
+                                submitQuestion(questionFinal, file, fallbackMime)
+                            }
+                            .show()
                     }
                 }
             }

@@ -20,6 +20,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.aistudy.aistudy.BuildConfig
 import com.aistudy.aistudy.R
+import com.aistudy.aistudy.ask.AiUnavailableException
 import com.aistudy.aistudy.ask.GeminiClient
 import com.aistudy.aistudy.database.AppDatabase
 import com.aistudy.aistudy.database.ProfileDao
@@ -305,11 +306,16 @@ class AnswerActivity : AppCompatActivity() {
                     }
                 }
             } catch (e: Exception) {
+                val errRes = if (e is AiUnavailableException) {
+                    R.string.ai_unavailable
+                } else {
+                    R.string.ai_answer_invalid
+                }
                 runOnUiThread {
                     extrasLoading = false
                     progressExtras.visibility = View.GONE
-                    tvExtras.setText(R.string.answer_extras_error)
-                    Toast.makeText(this, R.string.answer_extras_error, Toast.LENGTH_SHORT).show()
+                    tvExtras.setText(errRes)
+                    Toast.makeText(this, errRes, Toast.LENGTH_SHORT).show()
                 }
             }
         }
